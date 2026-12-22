@@ -97,7 +97,7 @@
 #
 # ==============================================================================
 
-version: "2.4.7"
+version: "2.5.0"
 description: "PRIDE submission validation rules — machine-readable source of truth"
 
 # ------------------------------------------------------------------------------
@@ -2193,6 +2193,194 @@ tools:
   # ---- Generic / Other Tools ----
   # Catch-all profile for any tool not explicitly listed above.
   # No tool_detection block — this profile is used when no other matches.
+  - id: metamorpheus
+    name: "MetaMorpheus"
+    accession: MS:1002826
+    submission_types: [MS_PROTEOMICS]
+    description: "Open-source search software for bottom-up, top-down, crosslinked, glycosylated, DIA and RNA data"
+
+    # Every MetaMorpheus run, whatever its search type, writes allResults.txt.
+    # The result tables are not markers, because their names depend on the search type.
+    tool_detection:
+      marker_files: ["{prefix}allResults.txt"]
+      description: "Every MetaMorpheus run writes allResults.txt"
+
+    files:
+      - *common_raw_files
+
+      # Listed before the database entry, so that a pepXML file is never taken for an XML database.
+      - name: pepxml_results
+        status: optional
+        category: ANALYSIS
+        filename_patterns: ["{prefix}.pep.XML", "{prefix}.pep.xml"]
+        description: "PepXML identification results, when the search was asked to write them"
+
+      # The common FASTA entry, plus .xml: MetaMorpheus also searches UniProt XML databases, whose
+      # annotated modifications and variants a FASTA cannot hold.
+      - name: fasta_database
+        status: mandatory
+        category: FASTA
+        filename_patterns: ["{prefix}.fasta", "{prefix}.fa", "{prefix}.xml"]
+        description: >
+          Sequence database used for the search, as FASTA or UniProt XML. Mandatory for
+          metaproteomics and proteogenomics. For standard public databases (UniProt, RefSeq),
+          providing name/version/URL in metadata is sufficient. Not required
+          when database contains personal/sensitive data (see fasta_policy).
+        conditional_override:
+          - condition_flag: patient_specific_database
+            status: not_required
+          - condition_flag: metaproteomics
+            status: mandatory
+          - condition_flag: proteogenomics
+            status: recommended
+
+      - *common_sdrf
+
+      # One of these is written by each search type: AllPSMs.psmtsv (bottom-up, top-down, glyco),
+      # AllOSMs.osmtsv (RNA), AllDiaPrecursors.tsv (DIA), XL_*.tsv (crosslinks).
+      - name: identification_results
+        status: mandatory
+        category: ANALYSIS
+        filename_patterns: ["{prefix}AllPSMs.psmtsv", "{prefix}AllOSMs.osmtsv", "{prefix}AllDiaPrecursors.tsv", "{prefix}XL_Interlinks.tsv", "{prefix}XL_Intralinks.tsv"]
+        description: "Main identification table: spectral matches, or precursors for a DIA search"
+        columns: [File Name, Scan Number, Precursor Charge, Precursor MZ, Precursor Mass, Base Sequence, Full Sequence, Score, Decoy/Contaminant/Target, QValue]
+        content_verification:
+          # These columns are shared by every search type and version of the table. The accession
+          # column is left out because its name changed ("Protein Accession" to "Accession").
+          - method: tsv_header
+            target_files: ["{prefix}AllPSMs.psmtsv", "{prefix}AllOSMs.osmtsv", "{prefix}XL_Interlinks.tsv", "{prefix}XL_Intralinks.tsv"]
+            separator: "\t"
+            required_columns: [File Name, Scan Number, Precursor Charge, Precursor Mass, Base Sequence, Full Sequence, Score, Decoy/Contaminant/Target, QValue]
+            severity_on_missing_column: warning
+            min_data_rows: 1
+            # A warning, because one raw file of a glyco search can have an empty table of its own.
+            severity_on_empty: warning
+          # The DIA table can start with a comment line, so its first line is not its header.
+          - method: file_not_empty
+            target_files: ["{prefix}AllDiaPrecursors.tsv"]
+            severity_on_empty: error
+
+      - name: task_settings
+        status: mandatory
+        category: OTHER
+        filename_patterns: ["{prefix}config.toml"]
+        description: "Settings of each task of the run, from the Task Settings folder; MetaMorpheus can load them to repeat the search"
+        content_verification:
+          method: file_not_empty
+          severity_on_empty: error
+
+      - name: allResults.txt
+        status: recommended
+        category: OTHER
+        filename_patterns: ["{prefix}allResults.txt"]
+        description: "Summary of the run: MetaMorpheus version, tasks and identification counts"
+
+      # The tables below are optional because no search type writes all of them.
+      - name: peptide_or_proteoform_results
+        status: optional
+        category: ANALYSIS
+        filename_patterns: ["{prefix}AllPeptides.psmtsv", "{prefix}AllProteoforms.psmtsv", "{prefix}AllOligos.osmtsv", "{prefix}AllDiaPeptides.tsv"]
+        description: "Peptide-, proteoform- or oligonucleotide-level identification results"
+
+      - name: protein_groups
+        status: optional
+        category: ANALYSIS
+        filename_patterns: ["{prefix}ProteinGroups.tsv", "{prefix}TranscriptGroups.tsv"]
+        description: "Protein (or transcript) groups, with their intensities when the search quantified (AllQuantifiedProteinGroups.tsv)"
+
+      - name: quantification_results
+        status: optional
+        category: ANALYSIS
+        filename_patterns: ["{prefix}AllQuantified*.tsv", "{prefix}_QuantifiedPeaks.tsv"]
+        description: "Quantified peaks and quantified peptides, proteoforms or oligonucleotides"
+
+      - name: crosslink_results
+        status: optional
+        category: ANALYSIS
+        filename_patterns: ["{prefix}Looplinks.tsv", "{prefix}Deadends.tsv", "{prefix}SinglePeptides.tsv"]
+        description: "Loop-linked, dead-end and uncrosslinked peptides of a crosslink search"
+
+      - name: glyco_localization
+        status: optional
+        category: ANALYSIS
+        filename_patterns: ["{prefix}glyco_localization.tsv"]
+        description: "Glycan localization per peptide and per protein, from a glyco search"
+
+      # Any other spectral match table: per raw file, glyco (oglyco, nglyco), variants, truncations.
+      - name: other_spectral_match_tables
+        status: optional
+        category: ANALYSIS
+        filename_patterns: ["{prefix}.psmtsv", "{prefix}.osmtsv"]
+        description: "Other spectral match tables, such as those of each raw file"
+
+      - name: method_descriptions
+        status: optional
+        category: OTHER
+        filename_patterns: ["{prefix}AutoGeneratedManuscriptProse.txt", "{prefix}QuantificationMethods.md"]
+        description: "Text MetaMorpheus writes to describe the search and the quantification"
+
+      - name: mzidentml_export
+        status: recommended
+        category: STANDARD
+        filename_patterns: ["{prefix}.mzid", "{prefix}.mzID"]
+        description: "Standard format export of identification results"
+
+      - *common_peak_lists
+
+      - name: spectral_library
+        status: mandatory
+        category: SPECTRAL_LIBRARY
+        filename_patterns: ["{prefix}.msp", "{prefix}.msl"]
+        description: "Spectral library used for library-based search"
+        conditional: true
+        condition_flag: library_search
+
+      - name: output_spectral_library
+        status: optional
+        category: SPECTRAL_LIBRARY
+        filename_patterns: ["{prefix}.msp", "{prefix}.msl"]
+        description: "Spectral library written by the search from its own identifications"
+
+    compression:
+      analysis_grouping: single_archive
+      recommended_name: "metamorpheus_results.zip"
+      strategy: "ZIP the whole output folder, including Task Settings and allResults.txt"
+
+    cross_file_rules:
+      - id: mm_raw_file_count
+        rule_type: file_count
+        category: RAW
+        min: 1
+        severity: error
+        description: "At least one raw file must be submitted"
+
+      - id: mm_fasta_file_count
+        rule_type: file_count
+        category: FASTA
+        min: 1
+        severity: warning
+        conditional_severity:
+          - condition_flag: metaproteomics
+            severity: error
+          - condition_flag: proteogenomics
+            severity: warning
+        description: >
+          Sequence database presence check. Severity depends on experiment type
+          (see fasta_policy): mandatory for metaproteomics, recommended for
+          proteogenomics (databases may contain controlled-access or
+          patient-specific genomic data), reference-only for standard
+          public databases.
+
+      - id: mm_raw_sdrf_match
+        rule_type: reference_check
+        source_category: RAW
+        target_file: sdrf.tsv
+        severity: warning
+        description: "Each raw file must be referenced in the SDRF file"
+
+      # There is no rule matching the tables' "File Name" column to the raw files: MetaMorpheus
+      # writes that name without its extension, and with "-calib" added after calibration.
+
   - id: generic
     name: "Other Tools"
     submission_types: [MS_PROTEOMICS]
