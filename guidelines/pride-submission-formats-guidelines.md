@@ -31,6 +31,7 @@ Authors:
    - [Mascot](#mascot)
    - [Proteome Discoverer](#proteome-discoverer)
    - [MS-GF+](#ms-gf)
+  - [MetaMorpheus](#metamorpheus)
    - [Other Tools](#other-tools)
 7. [Metadata Requirements](#metadata-requirements)
 8. [Best Practices for Submission](#best-practices-for-submission)
@@ -342,6 +343,7 @@ If validation fails, you will be notified with specific error messages to help y
 | Spectronaut | ZIP all output files | Include all report files and settings in one archive |
 | Skyline | No compression for .sky/.skyd | These are already in a compressed format |
 | FragPipe | ZIP output .tsv and .csv files | Group by experiment/search |
+| MetaMorpheus | ZIP the entire output folder | Include `Task Settings` and `allResults.txt`, as `metamorpheus_results.zip` |
 | TPP | ZIP all output XML files | Combine pepXML, protXML, and other outputs |
 | General ANALYSIS Files | ZIP or TAR.GZ all ANALYSIS files together | Group all search engine output files (.txt, .tsv, .csv, .pep.xml, .idxml, .dat, .pdresult, .parquet, etc.) from a single analysis into one archive |
 
@@ -495,6 +497,23 @@ MS-GF+ is a peptide identification tool that matches MS/MS spectra to protein se
 | Result files (.tsv) | Optional | ANALYSIS | MS-GF+ search results in TSV format (alternative to mzIdentML) |
 | Parameter file | Recommended | OTHER | MS-GF+ search parameter file |
 | Converted peak lists | Recommended | PEAK | Peak list files used for the search (if conversion was performed) |
+
+### MetaMorpheus
+
+MetaMorpheus is an open-source search program for bottom-up, top-down, crosslinked, glycosylated, DIA and RNA data. Which result tables it writes depends on the type of search, so only one main identification table is mandatory.
+
+| File | Status | File Category | Description |
+|------|--------|---------------|-------------|
+| Main identification table: AllPSMs.psmtsv (bottom-up, top-down, glyco), AllOSMs.osmtsv (RNA), AllDiaPrecursors.tsv (DIA), or XL_Interlinks.tsv / XL_Intralinks.tsv (crosslinks) | **Mandatory** (one of these) | ANALYSIS | Spectral matches, or precursors for a DIA search |
+| Task settings (Task Settings/*config.toml) | **Mandatory** | OTHER | Settings of each task, which MetaMorpheus can load to repeat the search |
+| allResults.txt | Recommended | OTHER | Summary of the run, with the MetaMorpheus version |
+| mzIdentML (.mzid) | Recommended | STANDARD | Standard format export, written when the search is asked to |
+| Spectral library (.msp or .msl) | **Mandatory** (if a library was searched) | SPECTRAL_LIBRARY | Library used for the search |
+| AllPeptides.psmtsv, AllProteoforms.psmtsv, AllOligos.osmtsv or AllDiaPeptides.tsv | Optional | ANALYSIS | Peptide-, proteoform- or oligonucleotide-level results |
+| AllQuantifiedProteinGroups.tsv, AllProteinGroups.tsv or AllDiaProteinGroups.tsv | Optional | ANALYSIS | Protein groups, with intensities when the search quantified |
+| AllQuantifiedPeptides.tsv, AllQuantifiedPeaks.tsv | Optional | ANALYSIS | Quantified peptides and chromatographic peaks |
+
+**Note:** The sequence database can be the FASTA file or the UniProt XML file that was searched.
 
 ### Other Tools
 
